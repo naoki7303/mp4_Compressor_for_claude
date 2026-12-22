@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>動画ちぢめ</title>
+<meta name="claude:search" content="大きな動画を、Claude に添付できる 400 MB 以下まで自動で縮めるツール。動画を画面にドラッグすると、解像度・コマ数・音質の下げ方を自動で選び、元の動画と圧縮後を並べて見比べられる。紺色の地に、ファイルサイズの目盛りと上限の線が並ぶ画面。動画圧縮、ビデオコンプレッサーとも呼ばれるもの。">
+<style>
+/*FONTS*/
+:root{color-scheme:dark;--sea:#0a2540;--deep:#071b30;--line:#2c4a6b;--sky:#8fd3ff;--pink:#ff5c8a;--ink:#fff;--soft:#c3d6e8}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--sea);color:var(--ink);font:16px/1.65 "Hanken Grotesk","Hiragino Sans","Yu Gothic UI","Noto Sans JP","Noto Sans CJK JP",sans-serif;overflow-x:clip}
+.band{padding-inline:max(4vw,16px)}
+.band>*{max-width:1160px;margin-inline:auto}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.1;font-weight:600;margin:0}
+h2{font-size:22px;line-height:1.3;margin:0 0 12px}
+p{margin:0}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 18px;border:1px solid var(--sky);background:none;border-radius:4px;cursor:pointer}
+button:hover{background:#ffffff14}
+button.main{background:var(--sky);color:#06203a;font-weight:600}
+button.main:hover{background:#b9e4ff}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+header{padding-block:28px 22px}
+header>div{display:flex;flex-wrap:wrap;gap:20px 40px;align-items:end;justify-content:space-between}
+header p{color:var(--soft);margin-top:8px;max-width:34em}
+.set{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:end}
+.set label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+.set input[type=number],.set select{height:44px;font-size:16px;color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:4px;padding:0 12px}
+.set input[type=number]{width:7em}
+.set .tick{display:flex;align-items:center;gap:8px;height:44px;color:var(--ink);font-size:16px}
+.set .tick input{width:20px;height:20px;accent-color:var(--sky)}
+
+#drop{background:var(--sky);color:#06203a;transition:background .15s}
+#drop>label{display:grid;align-content:center;gap:10px;min-height:clamp(210px,34vh,320px);padding-block:32px;cursor:pointer;position:relative}
+#drop b{font-size:clamp(26px,4.4vw,42px);line-height:1.2;font-weight:600}
+#drop.over{background:#fff}
+#drop.small>label{min-height:0;padding-block:18px}
+#drop.small b{font-size:20px}
+#drop input{position:absolute;opacity:0;width:1px;height:1px}
+#drop:focus-within{outline:3px solid var(--pink);outline-offset:-6px}
+
+.job{padding-block:30px;border-bottom:1px solid var(--line)}
+.top{display:flex;gap:16px;align-items:start;justify-content:space-between}
+.top h2{overflow-wrap:anywhere;margin:0}
+.state{color:var(--soft);margin-top:4px;font-variant-numeric:tabular-nums}
+.job.bad .state{color:#ffb3c7}
+.axis{position:relative;margin-top:22px;padding-top:30px;padding-bottom:4px}
+.bar{display:flex;align-items:center;gap:12px;height:34px;margin-block:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar i{display:block;height:100%;flex:none;background:#4d7396;width:0;transition:width .3s}
+.bar.out i{background:var(--sky)}
+.bar.out{font-weight:600}
+.cap{position:absolute;top:0;bottom:0;border-left:2px solid var(--pink);padding-left:8px;font-size:14px;line-height:1.4;color:#ff9dba;white-space:nowrap}
+.verdict{margin-top:20px;font-size:20px;line-height:1.5;font-weight:600}
+.verdict+p{color:var(--soft);max-width:46em}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 26px;margin:20px 0 0}
+dt{font-size:14px;color:var(--soft)}
+dd{margin:0;font-size:19px;line-height:1.4;font-variant-numeric:tabular-nums}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.cmp{margin-top:28px}
+.times{display:flex;gap:8px;overflow-x:auto;padding-block:4px 10px}
+.times button{flex:none;border-color:var(--line);font-variant-numeric:tabular-nums}
+.times button[aria-pressed=true]{background:#fff;color:#06203a;border-color:#fff}
+.view{overflow:auto;background:#000;max-height:78vh}
+.pair{position:relative;width:100%}
+.pair img{display:block;width:100%;height:auto}
+.pair img+img{position:absolute;inset:0}
+.pair::after{content:"";position:absolute;top:0;bottom:0;left:var(--x,50%);border-left:2px solid var(--pink)}
+.view.full .pair{width:max-content}.view.full .pair img{width:auto;max-width:none}
+.slide{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;margin-top:10px;font-size:14px;color:var(--soft)}
+.slide input{width:100%;height:44px;accent-color:var(--pink)}
+.how{background:var(--deep);padding-block:38px 46px}
+.how ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:22px 36px}
+.how li b{display:block;font-size:17px}
+.how li{color:var(--soft);font-size:15px}
+.how li b{color:var(--ink)}
+.how p{margin-top:26px;color:var(--soft);font-size:14px}
+.how a{color:var(--sky)}
+#warn{background:var(--pink);color:#2b0010;padding-block:14px;font-weight:600}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div>
+  <div><h1>動画ちぢめ</h1><p>Claude に渡せるサイズまで、画質・コマ数・音質の下げ方を自動で決めて縮めます。</p></div>
+  <div class="set">
+    <label>上限サイズ（MB）<input id="limit" type="number" min="1" max="4000" step="1" value="400" inputmode="numeric"></label>
+    <label>残し方<select id="mode"><option value="standard">標準（説明会・面接・授業）</option><option value="detail">細部まで残す（細かい文字・動き）</option></select></label>
+    <label class="tick"><input id="audio" type="checkbox" checked>音声を残す</label>
+  </div>
+</div></header>
+<div id="warn" class="band" role="alert" hidden><p></p></div>
+<section id="drop" class="band"><label for="file"><b>ここに動画をドラッグ</b><span>クリックして選ぶこともできます。まとめて何本でも入れられます。動画はこの端末の中だけで処理され、どこにも送信されません。</span><input id="file" type="file" accept="video/*,.mkv,.mov,.mp4,.webm,.ts,.m2ts,.mts" multiple></label></section>
+<main id="jobs" class="band"></main>
+<section class="how band"><div>
+  <h2>何を減らして、何を残すか</h2>
+  <ul>
+    <li><b>時刻はそのまま</b>「12分30秒の場面」は、縮めた後も12分30秒です。</li>
+    <li><b>話し声を守る</b>聞き取りに必要な音質を先に確保し、残りを映像に使います。</li>
+    <li><b>コマ数から減らす</b>AI は動画を静止画の連なりとして見るので、なめらかさから先に手放します。</li>
+    <li><b>実際に試して決める</b>数か所を試しに圧縮し、元の画面と一番近く見える組み合わせを選びます。</li>
+    <li><b>できあがりを点検する</b>8か所を元の動画と比べ、文字が読めなくなっていそうなら知らせます。</li>
+  </ul>
+  <p>対応: MP4・MOV・MKV・WebM・MPEG-TS（最新の Chrome / Edge 推奨）。AVI・WMV・FLV は開けません。動画の読み書きに <a href="https://mediabunny.dev" target="_blank" rel="noopener">Mediabunny</a>（MPL-2.0）を使っています。個人が作った非公式のツールで、Anthropic とは関係ありません。</p>
+</div></section>
+
+<template id="tpl"><article class="job">
+  <div class="top"><div><h2 class="name"></h2><p class="state" role="status"></p></div><button class="stop">中止</button></div>
+  <div class="axis"><div class="bar src"><i></i><span></span></div><div class="bar out"><i></i><span></span></div><div class="cap"></div></div>
+  <div class="result" hidden>
+    <p class="verdict"></p><p class="why"></p>
+    <dl></dl>
+    <div class="acts"><button class="main save">保存する</button><button class="memo">Claude に添える説明をコピー</button></div>
+    <section class="cmp"><h2>元の動画と見比べる</h2><div class="times"></div>
+      <div class="view"><div class="pair"><img alt="圧縮後のコマ"><img alt="元の動画のコマ"></div></div>
+      <div class="slide"><span>左が元</span><input type="range" min="0" max="100" value="50" aria-label="見比べる境目の位置"><span>右が圧縮後</span></div>
+      <button class="zoom">等倍で見る</button>
+    </section>
+  </div>
+</article></template>
+
+<script type="text/plain" id="lib-src">/*LIB*/</script>
+<script type="text/plain" id="engine-src">/*ENGINE*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

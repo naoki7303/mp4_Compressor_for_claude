@@ -1,0 +1,3 @@
+*.html -diff
+src/*.html diff
+dist/*.html binary
